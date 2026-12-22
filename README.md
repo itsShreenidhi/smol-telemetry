@@ -2,10 +2,6 @@
 
 Lightweight telemetry analysis for Formula Student and Formula 1. Import a CSV, inspect the signals, compare laps, and explore braking, cornering, thermal, vibration, and data quality insights in one local dashboard.
 
-<p align="center">
-  <img src="assets/dashboard-preview.svg" alt="Smol Telemetry dashboard preview" width="900">
-</p>
-
 ## What it does
 
 - **FSAE telemetry:** import CSV logs, map channels, inspect data quality, and compare runs.
