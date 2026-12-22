@@ -1,0 +1,94 @@
+# All editable settings. No user selections are stored here or anywhere else.
+app:
+  title: Motorsport Telemetry & Predictive Analytics
+  data_dir: data            # override with env var TELEMETRY_DATA_DIR
+  default_mode: Offline     # Offline | Live | Hybrid
+  log_level: INFO
+
+# Header match ignores case/spaces/punctuation. Units may also come from [unit] or (unit) suffix.
+# "time_ms" alias means milliseconds; scaled to seconds on import.
+# range: optional [min, max] used by quality checks.
+channels:
+  time:            {unit: s,    aliases: [timestamp, unix_timestamp, unix_timestamp_ms, time_s, time_ms, t, elapsed, session_time]}
+  speed:           {unit: km/h, range: [0, 400],    aliases: [velocity, vehicle_speed, vss, gps_speed, spd]}
+  rpm:             {unit: rpm,  range: [0, 20000],  aliases: [engine_rpm, engine_speed, revs]}
+  throttle:        {unit: "%",  range: [0, 100],    aliases: [tps, throttle_pos, throttle_position, accelerator, apps]}
+  brake:           {unit: "",                       aliases: [brake_pressure, brake_pos, brakes, bps]}
+  steering:        {unit: deg,  range: [-720, 720], aliases: [steer, steering_angle, steer_angle, swa]}
+  gear:            {unit: "",   range: [0, 8],      aliases: [gear_pos, current_gear]}
+  lat:             {unit: deg,  range: [-90, 90],   aliases: [latitude, gps_lat, gps_latitude]}
+  lon:             {unit: deg,  range: [-180, 180], aliases: [longitude, long, lng, gps_lon, gps_long, gps_longitude]}
+  accel_x:         {unit: g,    range: [-10, 10],   aliases: [ax, acc_x, accel_long, long_accel, longitudinal_g]}
+  accel_y:         {unit: g,    range: [-10, 10],   aliases: [ay, acc_y, accel_lat, lat_accel, lateral_g]}
+  accel_z:         {unit: g,    range: [-10, 10],   aliases: [az, acc_z, vertical_g]}
+  yaw_rate:        {unit: deg/s, range: [-360, 360], aliases: [yaw, gyro_z, gz]}
+  lap:             {unit: "",                       aliases: [lap_number, lap_no, laps]}
+  distance:        {unit: m,                        aliases: [dist, lap_distance, odometer, distance_m]}
+  coolant_temp:    {unit: C,    range: [-40, 150],  aliases: [ect, water_temp, coolant, engine_temp, clt]}
+  oil_temp:        {unit: C,    range: [-40, 200],  aliases: [oil, oil_temperature]}
+  tyre_temp:       {unit: C,    range: [-40, 200],  aliases: [tire_temp, tyre_temperature, tire_temperature]}
+  battery_voltage: {unit: V,    range: [0, 30],     aliases: [vbat, battery, batt_v, voltage, bat_v]}
+  vibration:       {unit: g,                        aliases: [vib, vibe, vibration_g, shock]}
+  sample_id:       {unit: "",                       aliases: [seq, packet_id, sample_no]}
+
+# Alert thresholds (high side). warn -> yellow, crit -> red.
+limits:
+  coolant_temp: {warn: 100, crit: 110}
+
+analysis:
+  brake_threshold_fraction: 0.2   # brake "on" above this fraction of channel max
+  corner_lat_g: 0.5               # |accel_y| above this = cornering
+  min_event_s: 0.3                # shortest braking/cornering event kept
+  vibration_rise_factor: 1.5      # per-lap RMS rise vs first lap that raises an insight
+  full_throttle_pct: 98           # throttle >= this % counts as full throttle
+  pace_cv_warn: 0.03              # lap-time CV above this = inconsistent pace (yellow)
+  pace_cv_good: 0.01              # CV below this (3+ laps) = consistent pace (green)
+
+laps:
+  min_lap_s: 20
+  gps_radius_m: 15                # start/finish zone radius
+
+ml:
+  seed: 42
+  test_fraction: 0.3
+  purge_laps: 1
+  min_rows: 10
+  min_test: 3
+  min_improve: 0.02               # relative gain needed to call improvement/regression
+  max_latency_ms: 50
+  min_f1_alert: 0.7
+  tasks:
+    lap_time:
+      kind: regression
+      primary: mae
+      baseline: ridge
+      candidates: [ridge, random_forest, gradient_boosting, xgboost]   # xgboost only if installed
+    anomaly:
+      kind: detection
+      primary: f1                  # only when test laps hold both labelled classes
+      baseline: isolation_forest
+      candidates: [isolation_forest, lof, one_class_svm]
+
+# Defined only. Vehicle Configuration UI stays disabled.
+vehicle_schema:
+  mass_kg: null
+  wheelbase_m: null
+  track_front_m: null
+  track_rear_m: null
+  cg_height_m: null
+  front_weight_fraction: null
+  tyre_radius_m: null
+  final_drive: null
+  gear_ratios: []
+
+hardware:
+  recordings_dir: recordings
+  hz: 20
+  broker: {host: localhost, port: 1883, topic_prefix: telemetry}
+  channel_map: {}                 # sensor name -> standard channel
+  feedback: {backend: none, min_interval_s: 5, pins: {red: 17, yellow: 27, buzzer: 22}}   # none | log | gpio
+
+environment:
+  default: {allow_training: true}
+  pi: {allow_training: false}     # applied when Linux on ARM
+  features: {xgboost: auto, fastf1: auto, mqtt: auto, cpp: auto}   # auto | off
